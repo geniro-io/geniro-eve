@@ -6,6 +6,8 @@
 
 # dependencies
 node_modules
+.eve
+.output
 .pnp.loader.mjs
 .pnp.cjs
 

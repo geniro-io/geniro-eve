@@ -6,21 +6,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Geniro Eve** is the early-stage foundation for an open-source platform for building,
-running, and managing AI dev/coding agents — agents that run inside sandboxed container
-runtimes, route LLM calls through a local proxy, and persist state in PostgreSQL.
+**Geniro Eve** builds AI dev/coding agents on top of **Eve** — Vercel's filesystem-first
+framework for durable backend AI agents. `apps/dev-agent` is an Eve agent (authored with
+`defineAgent`, run with the `eve` CLI).
 
-It is inspired by and modeled after **Eve** — original project: **https://vercel.com/eve**.
+- Eve product page: **https://vercel.com/eve**
+- Eve docs: **https://eve.dev/docs**
 
-> **Current state: scaffold.** This repository today contains the pnpm + Turbo monorepo
+> **Current state: scaffold.** This repository contains the pnpm + Turbo monorepo
 > skeleton, shared tooling (lint/format/commit/release), the local service stack
-> (Postgres, Redis, LiteLLM), and the sandbox runtime image. The application logic
-> (`apps/dev-agent`) is still being built out — it currently holds only environment
-> loading; there is no running entrypoint yet. Describe and build against what is
-> actually present, not the larger end-state vision.
+> (Postgres, Redis, LiteLLM), the sandbox runtime image, and one Eve agent
+> (`apps/dev-agent`) with a model + split instructions. Its tools, subagents, and
+> persistence are still being built out. Describe and build against what is actually
+> present, not the larger end-state vision.
 
-**Tech stack**: TypeScript 6.x, Node.js 24+, pnpm + Turbo monorepo. Local services via
-Docker Compose: PostgreSQL (pgvector), Redis, LiteLLM (LLM proxy).
+**Tech stack**: Eve (`eve` + Vercel AI SDK), TypeScript 6.x, Node.js 24+, pnpm + Turbo
+monorepo. Local services via Docker Compose: PostgreSQL (pgvector), Redis, LiteLLM.
 
 ---
 
@@ -28,10 +29,12 @@ Docker Compose: PostgreSQL (pgvector), Redis, LiteLLM (LLM proxy).
 
 When investigating or building anything related to **Eve** (its concepts, APIs,
 behavior, data model, or how a feature is meant to work), **consult the official Eve
-documentation at https://vercel.com/eve first.** Do not guess Eve's behavior or invent
-APIs from memory — fetch and read the official docs (e.g. via WebFetch), confirm the
-detail, then implement. If the docs don't cover something, say so explicitly rather than
-filling the gap with assumptions.
+documentation first — https://eve.dev/docs (product page: https://vercel.com/eve).** Do
+not guess Eve's behavior or invent APIs from memory — fetch and read the official docs
+(e.g. via WebFetch), confirm the detail, then implement. The installed package's type
+definitions and `pnpm --filter @geniro-eve/dev-agent exec eve info` are authoritative for
+the exact installed version. If the docs don't cover something, say so explicitly rather
+than filling the gap with assumptions.
 
 The same applies to the Anthropic / Claude API: use the `claude-api` skill (or the
 official Anthropic docs) for model IDs, pricing, and API behavior — never answer from
@@ -44,10 +47,12 @@ memory.
 ```
 geniro-eve/
 ├── apps/
-│   └── dev-agent/            # Dev-agent app (scaffold)
-│       ├── src/environments/ # Env loading (dev/prod/test) via @packages/common getEnv
+│   └── dev-agent/            # Eve agent (built on `eve`)
+│       ├── agent/            # Eve agent root (nested layout; folder name is fixed)
+│       │   ├── agent.ts      #   defineAgent({ model })
+│       │   └── instructions/ #   System prompt split into ordered files (00-, 10-, …)
 │       ├── runtime.Dockerfile# Sandbox image: docker-in-docker, nix, gh, python, ctags, ripgrep
-│       └── vitest*.config.ts # Unit + integration (testcontainers) test config
+│       └── src/environments/ # Legacy env helpers (not used by the Eve agent)
 ├── packages/
 │   └── common/               # Shared utils — published as @packages/common (env parsing)
 ├── .docker/postgres/         # Postgres init: creates the geniro-eve + litellm databases
@@ -59,6 +64,37 @@ geniro-eve/
 
 **Path alias**: shared packages are imported as `@packages/*` (mapped to `packages/*/src`
 in `tsconfig.json`). Example: `import { getEnv } from '@packages/common'`.
+
+---
+
+## Eve agent structure & instructions
+
+`apps/dev-agent` follows Eve's filesystem conventions:
+
+- **Agent root**: the **`agent/`** directory (Eve's *nested* layout). The directory name
+  is **fixed** — Eve resolves the agent root only at `<app>/agent/` (nested) or at the
+  app root itself (flat). `src/` is **not** a valid agent root, so the agent lives in
+  `agent/`. (Putting it in `src/` makes `eve build` fail with "Could not resolve an Eve
+  agent root".)
+- **Configuration**: `agent/agent.ts` — `defineAgent({ model, … })`. The model is an AI
+  SDK handle (e.g. `anthropic/…`), routed by Eve (Vercel AI Gateway by default), not by
+  the LiteLLM proxy.
+- **Instructions (system prompt)**: either a single `agent/instructions.md` or an
+  `agent/instructions/` directory of `.md`/`.ts` files. Directory files are concatenated
+  **sorted by filename**, so numeric prefixes (`00-`, `10-`, …) control order. This repo
+  uses the split directory form.
+- **Sharing instructions across agents**: author shared fragments as TS modules and
+  return them via `defineInstructions({ markdown })` from `eve/instructions` inside an
+  `agent/instructions/*.ts` file. The `#*` subpath import in `package.json` maps `#…` to
+  `agent/…` (e.g. `import { x } from '#lib/x'`).
+
+Verify the resolved layout with `pnpm --filter @geniro-eve/dev-agent exec eve info`
+(prints agent root, layout, and discovered instructions).
+
+> **Eve ↔ `ai` version coupling**: `eve` pins an exact peer dependency on the `ai`
+> package (e.g. eve@0.9.5 → `ai@7.0.0-beta.178`). A mismatched `ai` version makes
+> `eve build` fail with `MISSING_EXPORT` errors. When bumping `eve`, match `ai` to its
+> peer (check `node_modules/eve/package.json` → `peerDependencies.ai`).
 
 ---
 
@@ -104,20 +140,25 @@ pnpm commit                  # Conventional commit via commitizen (type(scope): 
 ```
 Husky + commitlint enforce Conventional Commits; releases are cut with semantic-release.
 
-### dev-agent app (scaffold)
-The app exposes scripts wired for when it's built out (entrypoint, ORM, seeds are not
-implemented yet):
+### dev-agent (Eve agent)
+Driven by the `eve` CLI (run from `apps/dev-agent`, or with `--filter @geniro-eve/dev-agent`):
 ```bash
-pnpm --filter @geniro-eve/dev-agent start:dev        # Dev server (needs src/main.ts — not present yet)
-pnpm --filter @geniro-eve/dev-agent migration:run    # MikroORM migrations (when the ORM is added)
+pnpm --filter @geniro-eve/dev-agent dev      # eve dev    — dev server, hot reload
+pnpm --filter @geniro-eve/dev-agent build    # eve build  — build to .output/
+pnpm --filter @geniro-eve/dev-agent start    # eve start  — run a built agent
+pnpm --filter @geniro-eve/dev-agent deploy   # eve deploy — deploy to Vercel
 ```
+The MikroORM `migration:*` / `seed:*` scripts are scaffolded for task-state persistence
+and require the ORM dependency + config before they work.
 
 ---
 
 ## LiteLLM model configuration
 
-LLM calls route through the local **LiteLLM** proxy (`http://localhost:4000`), configured
-in [`litellm.yaml`](litellm.yaml). Registered models:
+**The Eve dev-agent routes LLM calls through Eve (Vercel AI Gateway by default)** — its
+model is the handle in `agent/agent.ts`, not LiteLLM. The **LiteLLM** proxy described here
+is the separate local model-proxy service in the Docker stack (`http://localhost:4000`,
+configured in [`litellm.yaml`](litellm.yaml)). Registered models:
 
 | `model_name`        | Provider   | Maps to                          | Key needed in `.env` |
 |---------------------|------------|----------------------------------|----------------------|

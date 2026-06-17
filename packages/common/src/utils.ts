@@ -21,4 +21,3 @@ export function getEnv(
   }
   return v as string;
 }
-

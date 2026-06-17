@@ -11,8 +11,8 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**"],
-      "outputs": ["dist/**"]
+      "inputs": ["src/**", "agent/**"],
+      "outputs": ["dist/**", ".output/**"]
     },
     "build:tests": {
       "dependsOn": ["^build"],
@@ -26,11 +26,11 @@
     },
     "lint": {
       "outputs": [],
-      "inputs": ["src/**"]
+      "inputs": ["src/**", "agent/**"]
     },
     "lint:fix": {
       "outputs": [],
-      "inputs": ["src/**"]
+      "inputs": ["src/**", "agent/**"]
     },
     "test": {
       "inputs": ["src/**"]
@@ -44,6 +44,9 @@
     "test:cov": {
       "inputs": ["src/**"]
     },
-    "start:dev": {}
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
   }
 }

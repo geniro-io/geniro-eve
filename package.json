@@ -20,8 +20,7 @@
     "test:cov": "turbo run test:cov",
     "commit": "pnpm cz",
     "deps:up": "docker compose up -d",
-    "deps:up:full": "docker compose --profile zitadel up -d",
-    "deps:down": "docker compose --profile zitadel down",
+    "deps:down": "docker compose down",
     "prepare": "husky",
     "up-versions": "./scripts/up-versions.sh"
   },
