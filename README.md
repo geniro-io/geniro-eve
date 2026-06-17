@@ -119,17 +119,21 @@ the built-in `connection__search` and calls them as `connection__<connection>__<
 
 | Connection | File                          | Backing server                   | Auth |
 |------------|-------------------------------|----------------------------------|------|
-| `linear`   | `agent/connections/linear.ts` | Linear hosted MCP (`/mcp`, HTTP) | OAuth via Vercel Connect (`connect("oauth/linear")`) — no static token |
+| `linear`   | `agent/connections/linear.ts` | Linear hosted MCP (`/mcp`, HTTP) | Self-hosted interactive OAuth — DCR + PKCE via the MCP SDK; no Vercel, no static token |
 
 The **Linear connection** lets the manager gather full business context for a task — the
 issue plus its parent/epic, project, milestone, sibling/in-progress issues, and
-linked/blocking issues. Auth is **interactive OAuth** through
-[Vercel Connect](https://vercel.com/docs/connect): the first call that needs Linear
-surfaces a sign-in URL; Connect brokers the OAuth flow and stores/refreshes the token, so
-no `LINEAR_API_TOKEN` is needed. Setup (one-time): register the `oauth/linear` Connect
-client and link the Vercel project (see the Eve *Auth & route protection* guide). It is
-distinct from the Linear *channel* (`agent/channels/linear.ts`), which is how Linear would
-*trigger* the agent via Agent Sessions — not configured here.
+linked/blocking issues. Auth is **self-hosted interactive OAuth** (Eve's
+`defineInteractiveAuthorization`), driven by the official MCP SDK
+([`@modelcontextprotocol/sdk/client/auth`](https://github.com/modelcontextprotocol/typescript-sdk)):
+Linear's MCP endpoint is itself an OAuth 2.1 server, so on first use the agent dynamically
+registers a public client (DCR), surfaces a PKCE sign-in URL, and — once you approve in the
+browser — Eve stores and refreshes the token (in `~/.geniro-eve/`). No Vercel Connect, no
+statically registered OAuth app, and no `LINEAR_API_TOKEN`. Interactive OAuth is
+user-scoped, so the session must carry a `user` principal; `agent/channels/eve.ts` supplies
+one for loopback dev requests. This connection is how the agent *reads/writes* Linear —
+distinct from a Linear *channel* (`agent/channels/linear.ts`), which would *trigger* the
+agent via Agent Sessions (not configured here).
 
 ## LLM routing
 

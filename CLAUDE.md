@@ -51,7 +51,9 @@ geniro-eve/
 │       ├── agent/            # Eve agent root (nested layout, fixed name; Eve scans only here)
 │       │   ├── agent.ts      #   defineAgent({ model }) — routed via LiteLLM
 │       │   ├── instructions/ #   System prompt split into ordered files (01-, 02-, …)
-│       │   └── connections/  #   External MCP/OpenAPI servers (e.g. linear.ts)
+│       │   ├── connections/  #   External MCP/OpenAPI servers (linear.ts — self-hosted OAuth)
+│       │   ├── channels/     #   HTTP channel auth (eve.ts — loopback user principal for OAuth)
+│       │   └── lib/          #   Import-only helpers (linear-oauth/ — OAuth token store)
 │       ├── environments/     # Typed env config (import-only; via #environments) — app root, outside agent/
 │       └── runtime.Dockerfile# Sandbox image: docker-in-docker, nix, gh, python, ctags, ripgrep
 ├── packages/

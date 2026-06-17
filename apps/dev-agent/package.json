@@ -28,8 +28,8 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.0-beta.57",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "@packages/common": "workspace:*",
-    "@vercel/connect": "^0.2.4",
     "ai": "7.0.0-beta.178",
     "eve": "^0.9.5",
     "zod": "^4.4.3"
