@@ -1,0 +1,59 @@
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:latest
+    entrypoint: ["litellm"]
+    command: ["--config=/app/config.yaml","--detailed_debug"]
+    environment:
+      PORT: 4000
+      DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/litellm"
+      LITELLM_MASTER_KEY: master
+      LITELLM_SALT_KEY: salt
+      OLLAMA_API_BASE: "http://host.docker.internal:11434"
+      # Provider keys — sourced from the repo-root .env (docker compose reads it
+      # for ${VAR} substitution). Referenced by litellm.yaml as os.environ/<KEY>.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    ports:
+      - "4000:4000"
+    networks:
+      - geniro-eve
+    volumes:
+      - ./litellm.yaml:/app/config.yaml
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - DATABASES=geniro-eve,litellm
+    networks:
+      - geniro-eve
+    ports:
+      - "5440:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./.docker/postgres:/docker-entrypoint-initdb.d/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    command: [ "redis-server","--appendonly","yes","--appendfsync","everysec" ]
+    restart: unless-stopped
+    networks:
+      - geniro-eve
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis:/data
+
+networks:
+  geniro-eve:
+    driver: bridge
+
+volumes:
+  postgres:
+  redis:

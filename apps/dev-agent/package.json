@@ -1,0 +1,47 @@
+{
+  "name": "@geniro-eve/dev-agent",
+  "version": "1.0.0",
+  "main": "dist/main.js",
+  "description": "Geniro Eve dev-agent application",
+  "types": "dist/main.d.ts",
+  "author": "Sergey Razumovskiy <s.razumru@gmail.com>",
+  "scripts": {
+    "lint:fix": "pnpm run lint --fix",
+    "lint": "pnpm eslint src cypress",
+    "build": "swc src -d dist --config-file .swcrc --copy-files --strip-leading-paths --ignore '**/*.spec.ts' --ignore '**/*.int.ts'",
+    "build:tests": "tsc -p tsconfig.tests.json",
+    "check-types": "tsc --noEmit -p tsconfig.build.json",
+    "prebuild": "rm -rf ./dist || true",
+    "test": "vitest run --passWithNoTests",
+    "test:unit": "vitest run --passWithNoTests",
+    "test:integration": "vitest run --passWithNoTests --config vitest.integration.config.ts",
+    "test:cov": "vitest run --coverage --passWithNoTests",
+    "start:dev": "NODE_ENV=development TS_NODE_PROJECT=../../tsconfig.json node --watch --watch-kill-signal=SIGKILL -r @swc-node/register -r tsconfig-paths/register ./src/main.ts",
+    "start": "node dist/main",
+    "migration:generate": "mikro-orm migration:create",
+    "migration:run": "mikro-orm migration:up",
+    "migration:revert": "mikro-orm migration:down",
+    "seed:run": "mikro-orm seeder:run",
+    "seed:create": "mikro-orm seeder:create"
+  },
+  "dependencies": {
+    "@packages/common": "workspace:*",
+    "ai": "^6.0.206",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "dotenv": "^17.4.2",
+    "eve": "^0.9.5",
+    "reflect-metadata": "^0.2.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.2",
+    "eslint": "^10.4.1",
+    "testcontainers": "^12.0.1",
+    "tsconfig-paths": "^4.2.0",
+    "type-fest": "^5.7.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.8",
+    "vitest-mock-extended": "^4.0.0"
+  }
+}

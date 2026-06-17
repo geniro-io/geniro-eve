@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.tests.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "verbatimModuleSyntax": false
+  },
+  "include": [
+    "src/**/*",
+    "cypress/**/*"
+  ]
+}
