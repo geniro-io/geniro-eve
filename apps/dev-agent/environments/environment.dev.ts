@@ -1,6 +1,6 @@
 import { getEnv } from '@packages/common';
 
-import { environment as prodEnvironment } from './environment.prod.js';
+import { environment as prodEnvironment } from './environment.prod.ts';
 
 export const environment = () =>
   ({

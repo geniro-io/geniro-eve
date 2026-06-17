@@ -1,6 +1,6 @@
 import { getEnv } from '@packages/common';
 
-import { environment as devEnvironment } from './environment.dev.js';
+import { environment as devEnvironment } from './environment.dev.ts';
 
 /**
  * Test-only environment defaults.

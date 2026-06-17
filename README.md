@@ -38,11 +38,11 @@ authored with Eve's `defineAgent` API and run with the `eve` CLI.
 geniro-eve/
 ├── apps/
 │   └── dev-agent/                 # Eve agent (built on the `eve` framework)
-│       ├── agent/                 # Eve agent root (nested layout)
+│       ├── agent/                 # Eve agent root (nested layout — Eve scans only here)
 │       │   ├── agent.ts           #   defineAgent({ model }) — routed via LiteLLM
 │       │   ├── instructions/      #   System prompt, split into ordered files (01-…06-)
-│       │   ├── connections/       #   External MCP servers (linear.ts — OAuth)
-│       │   └── environments/      #   Typed env config (import-only, via #environments)
+│       │   └── connections/       #   External MCP servers (linear.ts — OAuth)
+│       ├── environments/          # Typed env config (import-only, via #environments)
 │       └── runtime.Dockerfile     # Sandbox image (docker-in-docker, nix, gh, python, …)
 ├── packages/
 │   └── common/                    # Shared utilities (env parsing) — @packages/common
@@ -94,12 +94,17 @@ numeric prefixes (`01-`, `02-`, …) control order. This repo uses the split for
 
 To **share** fragments across agents, author them as importable TypeScript modules and
 return them via Eve's `defineInstructions` helper from an `agent/instructions/*.ts`
-file (the `#*` subpath import in `package.json` maps `#…` to `agent/…`):
+file. The `#*` subpath import in `package.json` resolves `#name` to `name/index.ts`
+relative to the dev-agent app root (a **barrel-folder** convention) — e.g.
+`#environments` → `environments/index.ts`, `#agent/lib/shared-rules` →
+`agent/lib/shared-rules/index.ts`. Relative imports *inside* such a module use explicit
+`.ts` extensions (e.g. `./environment.prod.ts`): `eve dev` re-loads the agent's model
+from source on every turn via Node ESM, which does **not** rewrite `.js`→`.ts`.
 
 ```ts
-// agent/instructions/40-shared.ts
+// agent/instructions/40-shared.ts  (shared-rules lives in agent/lib/shared-rules/index.ts)
 import { defineInstructions } from 'eve/instructions';
-import { sharedRules } from '#lib/shared-rules';
+import { sharedRules } from '#agent/lib/shared-rules';
 
 export default defineInstructions({ markdown: sharedRules });
 ```

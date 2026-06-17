@@ -1,13 +1,13 @@
 import { getEnv } from '@packages/common';
 
-import { environment as dev } from './environment.dev.js';
-import { environment as prod } from './environment.prod.js';
-import { environment as test } from './environment.test.js';
+import { environment as dev } from './environment.dev.ts';
+import { environment as prod } from './environment.prod.ts';
+import { environment as test } from './environment.test.ts';
 
 /**
  * Typed access to environment configuration for the Eve agent. This is the
  * single place env vars are read — application code imports `environment` from
- * here (e.g. `import { environment } from '#lib/environments'`) instead of
+ * here (e.g. `import { environment } from '#environments'`) instead of
  * touching `process.env` directly. The `eve` CLI loads `.env`/`.env.local` from
  * the app root before anything runs, so the values are populated here.
  */

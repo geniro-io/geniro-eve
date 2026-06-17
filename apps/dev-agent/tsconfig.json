@@ -1,13 +1,15 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["agent/**/*"],
+  "include": ["agent/**/*", "environments/**/*"],
   "compilerOptions": {
     "verbatimModuleSyntax": false,
     "declaration": false,
     "declarationMap": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "paths": {
       "@packages/*": ["../../packages/*/src"],
-      "#*": ["./agent/*"]
+      "#*": ["./*"]
     }
   }
 }

@@ -10,7 +10,7 @@ import { environment } from '#environments';
  * (e.g. `claude-opus-4-8`), not a gateway handle.
  *
  * Configuration comes from the `environments` module (LITELLM_BASE_URL /
- * LITELLM_API_KEY / LITELLM_MODEL), never `process.env` directly.
+ * LITELLM_API_KEY / MANAGER_MODEL), never `process.env` directly.
  */
 const litellm = createOpenAICompatible({
   name: 'litellm',

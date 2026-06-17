@@ -48,11 +48,11 @@ memory.
 geniro-eve/
 ├── apps/
 │   └── dev-agent/            # Eve agent (built on `eve`)
-│       ├── agent/            # Eve agent root (nested layout; folder name is fixed)
+│       ├── agent/            # Eve agent root (nested layout, fixed name; Eve scans only here)
 │       │   ├── agent.ts      #   defineAgent({ model }) — routed via LiteLLM
 │       │   ├── instructions/ #   System prompt split into ordered files (01-, 02-, …)
-│       │   ├── connections/  #   External MCP/OpenAPI servers (e.g. linear.ts)
-│       │   └── environments/ #   Typed env config (import-only; via #environments)
+│       │   └── connections/  #   External MCP/OpenAPI servers (e.g. linear.ts)
+│       ├── environments/     # Typed env config (import-only; via #environments) — app root, outside agent/
 │       └── runtime.Dockerfile# Sandbox image: docker-in-docker, nix, gh, python, ctags, ripgrep
 ├── packages/
 │   └── common/               # Shared utils — published as @packages/common (env parsing)
@@ -91,8 +91,12 @@ in `tsconfig.json`). Example: `import { getEnv } from '@packages/common'`.
   uses the split directory form.
 - **Sharing instructions across agents**: author shared fragments as TS modules and
   return them via `defineInstructions({ markdown })` from `eve/instructions` inside an
-  `agent/instructions/*.ts` file. The `#*` subpath import in `package.json` maps `#…` to
-  `agent/…` (e.g. `import { environment } from '#environments'`).
+  `agent/instructions/*.ts` file. The `#*` subpath import in `package.json` resolves
+  `#name` → `name/index.ts` relative to the **dev-agent app root** (barrel-folder
+  convention): `#environments` → `environments/index.ts`, `#agent/lib/x` →
+  `agent/lib/x/index.ts`. Relative imports *inside* such a module use explicit `.ts`
+  extensions (e.g. `./environment.prod.ts`) — `eve dev` re-instantiates the non-Gateway
+  model from source each turn via Node ESM, which does not rewrite `.js`→`.ts`.
 
 Verify the resolved layout with `pnpm --filter @geniro-eve/dev-agent exec eve info`
 (prints agent root, layout, and discovered instructions).

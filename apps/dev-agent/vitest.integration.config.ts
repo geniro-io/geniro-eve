@@ -9,7 +9,7 @@ export default mergeConfig(
     test: {
       name: `${pkg.name}/integration`,
       disableConsoleIntercept: true,
-      include: ['agent/**/*.int.ts'],
+      include: ['agent/**/*.int.ts', 'environments/**/*.int.ts'],
       projects: undefined,
       fileParallelism: true,
       maxWorkers: process.env.CI ? 3 : 5,

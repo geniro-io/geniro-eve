@@ -2,9 +2,7 @@
   "name": "@geniro-eve/dev-agent",
   "version": "1.0.0",
   "type": "module",
-  "main": "dist/main.js",
   "description": "Geniro Eve dev-agent application",
-  "types": "dist/main.d.ts",
   "author": "Sergey Razumovskiy <s.razumru@gmail.com>",
   "scripts": {
     "dev": "eve dev",
@@ -26,7 +24,7 @@
     "seed:create": "mikro-orm seeder:create"
   },
   "imports": {
-    "#*": "./agent/*"
+    "#*": "./*/index.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.0-beta.57",

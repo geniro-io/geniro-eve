@@ -9,7 +9,8 @@ import { environment } from '#environments';
 const url = environment.litellmBaseUrl;
 ```
 
-`environments` (in `agent/environments/`) is the single place env vars are read —
+`environments` (in `environments/` at the dev-agent app root, imported as
+`#environments`) is the single place env vars are read —
 it wraps `@packages/common`'s `getEnv`. When you need a new value, add a typed
 field to `environment.prod.ts` (overridable per env in `environment.dev.ts` /
 `environment.test.ts`) instead of calling `process.env` at the use site.
