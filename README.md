@@ -39,14 +39,11 @@ geniro-eve/
 ├── apps/
 │   └── dev-agent/                 # Eve agent (built on the `eve` framework)
 │       ├── agent/                 # Eve agent root (nested layout)
-│       │   ├── agent.ts           #   defineAgent({ model }) — model + config
-│       │   └── instructions/      #   System prompt, split into ordered files
-│       │       ├── 00-identity.md
-│       │       ├── 10-inputs.md
-│       │       ├── 20-workflow.md
-│       │       └── 30-rules.md
-│       ├── runtime.Dockerfile     # Sandbox image (docker-in-docker, nix, gh, python, …)
-│       └── src/environments/      # Legacy env-loading helpers (not used by the Eve agent)
+│       │   ├── agent.ts           #   defineAgent({ model }) — routed via LiteLLM
+│       │   ├── instructions/      #   System prompt, split into ordered files (01-…06-)
+│       │   ├── connections/       #   External MCP servers (linear.ts — OAuth)
+│       │   └── environments/      #   Typed env config (import-only, via #environments)
+│       └── runtime.Dockerfile     # Sandbox image (docker-in-docker, nix, gh, python, …)
 ├── packages/
 │   └── common/                    # Shared utilities (env parsing) — @packages/common
 ├── .docker/postgres/              # Postgres init (creates the geniro-eve + litellm databases)
@@ -93,7 +90,7 @@ root). Configuration lives in `agent/agent.ts`; the system prompt lives in
 
 Instructions can be a single `agent/instructions.md` **or** split across an
 `agent/instructions/` directory — Eve concatenates the files **sorted by filename**, so
-numeric prefixes (`00-`, `10-`, …) control order. This repo uses the split form.
+numeric prefixes (`01-`, `02-`, …) control order. This repo uses the split form.
 
 To **share** fragments across agents, author them as importable TypeScript modules and
 return them via Eve's `defineInstructions` helper from an `agent/instructions/*.ts`
@@ -107,25 +104,55 @@ import { sharedRules } from '#lib/shared-rules';
 export default defineInstructions({ markdown: sharedRules });
 ```
 
+### Connections (external MCP / OpenAPI servers)
+
+Connections wire the agent into external services it doesn't author — Eve discovers the
+remote tools, surfaces them to the model, and brokers auth. They live under
+`agent/connections/`; the filename is the connection name (`agent/connections/linear.ts`
+→ `linear`). The model never sees a connection's URL or credentials — it finds tools via
+the built-in `connection__search` and calls them as `connection__<connection>__<tool>`.
+
+| Connection | File                          | Backing server                   | Auth |
+|------------|-------------------------------|----------------------------------|------|
+| `linear`   | `agent/connections/linear.ts` | Linear hosted MCP (`/mcp`, HTTP) | OAuth via Vercel Connect (`connect("oauth/linear")`) — no static token |
+
+The **Linear connection** lets the manager gather full business context for a task — the
+issue plus its parent/epic, project, milestone, sibling/in-progress issues, and
+linked/blocking issues. Auth is **interactive OAuth** through
+[Vercel Connect](https://vercel.com/docs/connect): the first call that needs Linear
+surfaces a sign-in URL; Connect brokers the OAuth flow and stores/refreshes the token, so
+no `LINEAR_API_TOKEN` is needed. Setup (one-time): register the `oauth/linear` Connect
+client and link the Vercel project (see the Eve *Auth & route protection* guide). It is
+distinct from the Linear *channel* (`agent/channels/linear.ts`), which is how Linear would
+*trigger* the agent via Agent Sessions — not configured here.
+
 ## LLM routing
 
-Two independent LLM paths exist in this repo:
+**The Eve dev-agent routes its model calls through the LiteLLM proxy** (not the Vercel AI
+Gateway). `agent/agent.ts` builds the model with `createOpenAICompatible`
+(`@ai-sdk/openai-compatible`) pointed at `LITELLM_BASE_URL` (default
+`http://localhost:4000/v1`), and the model id is a LiteLLM `model_name`. So the proxy must
+be running (`pnpm deps:up`) for the agent to reach a model. Config is read from the
+`environments` module:
 
-- **The Eve dev-agent** routes model calls through Eve (the Vercel AI Gateway by
-  default). Its model is the handle set in `agent/agent.ts` (`model: 'anthropic/…'`).
-- **The LiteLLM proxy** (`http://localhost:4000`, configured in
-  [`litellm.yaml`](litellm.yaml)) is the local model-proxy service in the Docker stack.
-  Registered models:
+| Env var            | Purpose                              | Default                      |
+|--------------------|--------------------------------------|------------------------------|
+| `LITELLM_BASE_URL` | LiteLLM OpenAI-compatible endpoint   | `http://localhost:4000/v1`   |
+| `LITELLM_API_KEY`  | LiteLLM master/virtual key           | `master`                     |
+| `MANAGER_MODEL`    | Model the manager runs on            | `claude-opus-4-8`            |
 
-  | `model_name`        | Provider   | Key needed in `.env` |
-  |---------------------|------------|----------------------|
-  | `claude-opus-4-8`   | Anthropic  | `ANTHROPIC_API_KEY`  |
-  | `claude-sonnet-4-6` | Anthropic  | `ANTHROPIC_API_KEY`  |
-  | `claude-haiku-4-5`  | Anthropic  | `ANTHROPIC_API_KEY`  |
-  | `gpt-5.5`           | OpenRouter | `OPENROUTER_API_KEY` |
+The **LiteLLM proxy** (configured in [`litellm.yaml`](litellm.yaml)) registers these
+models — the provider keys go in the repo-root `.env`:
 
-  After editing `litellm.yaml`, restart the proxy (`docker compose restart litellm`) —
-  see [CLAUDE.md](CLAUDE.md) for the yaml→DB reconciliation gotcha.
+| `model_name`        | Provider   | Key needed in `.env` |
+|---------------------|------------|----------------------|
+| `claude-opus-4-8`   | Anthropic  | `ANTHROPIC_API_KEY`  |
+| `claude-sonnet-4-6` | Anthropic  | `ANTHROPIC_API_KEY`  |
+| `claude-haiku-4-5`  | Anthropic  | `ANTHROPIC_API_KEY`  |
+| `gpt-5.5`           | OpenRouter | `OPENROUTER_API_KEY` |
+
+After editing `litellm.yaml`, restart the proxy (`docker compose restart litellm`) — see
+[CLAUDE.md](CLAUDE.md) for the yaml→DB reconciliation gotcha.
 
 ## License
 

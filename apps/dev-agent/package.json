@@ -1,6 +1,7 @@
 {
   "name": "@geniro-eve/dev-agent",
   "version": "1.0.0",
+  "type": "module",
   "main": "dist/main.js",
   "description": "Geniro Eve dev-agent application",
   "types": "dist/main.d.ts",
@@ -11,7 +12,7 @@
     "build": "eve build",
     "deploy": "eve deploy",
     "lint:fix": "pnpm run lint --fix",
-    "lint": "pnpm eslint agent src",
+    "lint": "pnpm eslint agent",
     "build:tests": "tsc -p tsconfig.tests.json",
     "check-types": "tsc --noEmit -p tsconfig.build.json",
     "test": "vitest run --passWithNoTests",
@@ -28,13 +29,11 @@
     "#*": "./agent/*"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "3.0.0-beta.57",
     "@packages/common": "workspace:*",
+    "@vercel/connect": "^0.2.4",
     "ai": "7.0.0-beta.178",
-    "class-transformer": "^0.5.1",
-    "class-validator": "^0.15.1",
-    "dotenv": "^17.4.2",
     "eve": "^0.9.5",
-    "reflect-metadata": "^0.2.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {

@@ -60,15 +60,6 @@
     "unplugin-swc": "^1.5.9",
     "vitest": "^4.1.8"
   },
-  "pnpm": {
-    "overrides": {
-      "ioredis": "5.9.3",
-      "class-validator": "0.15.1"
-    }
-  },
-  "resolutions": {
-    "jose": "^5.10.0"
-  },
   "jira-prepare-commit-msg": {
     "messagePattern": "[$J] $M",
     "jiraTicketPattern": "([A-Z]+-\\d+)",

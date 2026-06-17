@@ -49,10 +49,11 @@ geniro-eve/
 ├── apps/
 │   └── dev-agent/            # Eve agent (built on `eve`)
 │       ├── agent/            # Eve agent root (nested layout; folder name is fixed)
-│       │   ├── agent.ts      #   defineAgent({ model })
-│       │   └── instructions/ #   System prompt split into ordered files (00-, 10-, …)
-│       ├── runtime.Dockerfile# Sandbox image: docker-in-docker, nix, gh, python, ctags, ripgrep
-│       └── src/environments/ # Legacy env helpers (not used by the Eve agent)
+│       │   ├── agent.ts      #   defineAgent({ model }) — routed via LiteLLM
+│       │   ├── instructions/ #   System prompt split into ordered files (01-, 02-, …)
+│       │   ├── connections/  #   External MCP/OpenAPI servers (e.g. linear.ts)
+│       │   └── environments/ #   Typed env config (import-only; via #environments)
+│       └── runtime.Dockerfile# Sandbox image: docker-in-docker, nix, gh, python, ctags, ripgrep
 ├── packages/
 │   └── common/               # Shared utils — published as @packages/common (env parsing)
 ├── .docker/postgres/         # Postgres init: creates the geniro-eve + litellm databases
@@ -76,17 +77,22 @@ in `tsconfig.json`). Example: `import { getEnv } from '@packages/common'`.
   app root itself (flat). `src/` is **not** a valid agent root, so the agent lives in
   `agent/`. (Putting it in `src/` makes `eve build` fail with "Could not resolve an Eve
   agent root".)
-- **Configuration**: `agent/agent.ts` — `defineAgent({ model, … })`. The model is an AI
-  SDK handle (e.g. `anthropic/…`), routed by Eve (Vercel AI Gateway by default), not by
-  the LiteLLM proxy.
+- **Configuration**: `agent/agent.ts` — `defineAgent({ model, … })`. This agent routes
+  its model through the **local LiteLLM proxy** (OpenAI-compatible, `:4000`) rather than
+  the Vercel AI Gateway: the model is built with `createOpenAICompatible` from
+  `@ai-sdk/openai-compatible` pointed at LiteLLM, and the model id is a LiteLLM
+  `model_name` (e.g. `claude-opus-4-8`). Because it bypasses the Gateway, `defineAgent`
+  also sets `modelContextWindowTokens` (Eve can't look up the window for a non-Gateway
+  model, and compaction needs it). Config comes from the `environments` module
+  (`LITELLM_BASE_URL` / `LITELLM_API_KEY` / `MANAGER_MODEL`), never `process.env` directly.
 - **Instructions (system prompt)**: either a single `agent/instructions.md` or an
   `agent/instructions/` directory of `.md`/`.ts` files. Directory files are concatenated
-  **sorted by filename**, so numeric prefixes (`00-`, `10-`, …) control order. This repo
+  **sorted by filename**, so numeric prefixes (`01-`, `02-`, …) control order. This repo
   uses the split directory form.
 - **Sharing instructions across agents**: author shared fragments as TS modules and
   return them via `defineInstructions({ markdown })` from `eve/instructions` inside an
   `agent/instructions/*.ts` file. The `#*` subpath import in `package.json` maps `#…` to
-  `agent/…` (e.g. `import { x } from '#lib/x'`).
+  `agent/…` (e.g. `import { environment } from '#environments'`).
 
 Verify the resolved layout with `pnpm --filter @geniro-eve/dev-agent exec eve info`
 (prints agent root, layout, and discovered instructions).
@@ -155,10 +161,11 @@ and require the ORM dependency + config before they work.
 
 ## LiteLLM model configuration
 
-**The Eve dev-agent routes LLM calls through Eve (Vercel AI Gateway by default)** — its
-model is the handle in `agent/agent.ts`, not LiteLLM. The **LiteLLM** proxy described here
-is the separate local model-proxy service in the Docker stack (`http://localhost:4000`,
-configured in [`litellm.yaml`](litellm.yaml)). Registered models:
+**The Eve dev-agent routes its LLM calls through the LiteLLM proxy** (`agent/agent.ts`
+uses `createOpenAICompatible` pointed at `LITELLM_BASE_URL`, default
+`http://localhost:4000/v1`). So the proxy below is in the request path for the agent, not
+just an aux service — it must be running (`pnpm deps:up`) for the agent to reach a model.
+LiteLLM is configured in [`litellm.yaml`](litellm.yaml). Registered models:
 
 | `model_name`        | Provider   | Maps to                          | Key needed in `.env` |
 |---------------------|------------|----------------------------------|----------------------|
@@ -200,6 +207,10 @@ model returns `totalPrice: 0` on every call because `/model/info` doesn't list i
 - **File organization**: `*.types.ts` holds only types/interfaces/enums/constants; `*.utils.ts` holds standalone helpers; class files contain only the class.
 - **Comments**: prefer code over comments; keep comments that explain *why*, drop ones that restate *what*.
 - **No `// eslint-disable`** without a comment explaining why.
+
+Project-specific rules live in [`.claude/rules/`](.claude/rules/) — e.g.
+environment access (read config via the `environments` module, never `process.env`)
+and tests-for-new-functionality.
 
 ---
 

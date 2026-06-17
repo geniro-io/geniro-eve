@@ -9,7 +9,7 @@ export default mergeConfig(
     test: {
       name: pkg.name,
       disableConsoleIntercept: true,
-      include: ['src/**/*.spec.ts'],
+      include: ['agent/**/*.spec.ts'],
       projects: undefined,
       fileParallelism: true,
       maxWorkers: 5,

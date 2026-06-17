@@ -1,10 +1,13 @@
 import { getEnv } from '@packages/common';
 
-import { environment as prodEnvironment } from './environment.prod';
+import { environment as devEnvironment } from './environment.dev.js';
 
+/**
+ * Test-only environment defaults.
+ */
 export const environment = () =>
   ({
-    ...prodEnvironment(),
-    env: getEnv('NODE_ENV', 'development'),
+    ...devEnvironment(),
+    env: getEnv('NODE_ENV', 'test'),
     logLevel: getEnv('LOG_LEVEL', 'debug'),
   }) as const satisfies Record<string, string | number | boolean>;

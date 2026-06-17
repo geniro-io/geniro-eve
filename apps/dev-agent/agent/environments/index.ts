@@ -1,29 +1,26 @@
-import { resolve } from 'node:path';
+import { getEnv } from '@packages/common';
 
-import * as dotenv from 'dotenv';
+import { environment as dev } from './environment.dev.js';
+import { environment as prod } from './environment.prod.js';
+import { environment as test } from './environment.test.js';
 
-const appRoot = resolve(__dirname, '..', '..');
-
-dotenv.config({
-  path: resolve(appRoot, '.env'),
-  quiet: true,
-  override: true,
-});
-
-import { environment as dev } from './environment.dev';
-import { environment as prod } from './environment.prod';
-import { environment as test } from './environment.test';
-
+/**
+ * Typed access to environment configuration for the Eve agent. This is the
+ * single place env vars are read — application code imports `environment` from
+ * here (e.g. `import { environment } from '#lib/environments'`) instead of
+ * touching `process.env` directly. The `eve` CLI loads `.env`/`.env.local` from
+ * the app root before anything runs, so the values are populated here.
+ */
 const ENV_MAP = {
   test: test(),
   development: dev(),
   production: prod(),
 };
-const NODE_ENV: keyof typeof ENV_MAP = <keyof typeof ENV_MAP>(
-  String(process.env.NODE_ENV || 'production')
-);
 
-export const environment = ENV_MAP[NODE_ENV];
+const nodeEnv = getEnv('NODE_ENV', 'production');
+
+export const environment =
+  ENV_MAP[nodeEnv as keyof typeof ENV_MAP] ?? ENV_MAP.production;
 
 let fingerprintOverride: string | undefined;
 

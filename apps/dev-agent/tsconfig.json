@@ -1,12 +1,13 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["src/**/*"],
+  "include": ["agent/**/*"],
   "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
     "verbatimModuleSyntax": false,
+    "declaration": false,
+    "declarationMap": false,
     "paths": {
-      "@packages/*": ["../../packages/*/src"]
+      "@packages/*": ["../../packages/*/src"],
+      "#*": ["./agent/*"]
     }
   }
 }

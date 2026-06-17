@@ -1,14 +1,15 @@
 {
   "extends": "../../tsconfig.tests.json",
   "compilerOptions": {
-    "outDir": "./dist",
-    "rootDir": "./",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "verbatimModuleSyntax": false
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "verbatimModuleSyntax": false,
+    "paths": {
+      "#*": ["./agent/*"]
+    }
   },
   "include": [
-    "src/**/*",
-    "cypress/**/*"
+    "agent/**/*"
   ]
 }
