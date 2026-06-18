@@ -7,7 +7,7 @@ export const environment = () =>
     appName: getEnv('TF_APP_NAME', 'geniro-eve'),
 
     // LiteLLM proxy the Eve agent routes its model calls through (agent/agent.ts).
-    litellmBaseUrl: getEnv('LITELLM_BASE_URL', 'http://localhost:4000/v1'),
+    litellmBaseUrl: getEnv('LITELLM_BASE_URL', 'http://localhost:14000/v1'),
     litellmApiKey: getEnv('LITELLM_API_KEY', 'master'),
 
     // Model the manager agent runs on (a LiteLLM `model_name` from litellm.yaml).

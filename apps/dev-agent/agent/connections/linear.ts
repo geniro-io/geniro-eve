@@ -16,10 +16,12 @@ import {
 
 import {
   type AuthorizeFlowState,
+  createKeyedSingleFlight,
   createOAuthStore,
   principalKeyFor,
   type StoredCredential,
 } from '#agent/lib/linear-oauth';
+import { isLoopbackUrl, openInBrowser, parseWebUrl } from '#agent/lib/open-url';
 
 /**
  * Linear connection — registered as `linear` (name derived from this filename).
@@ -32,7 +34,9 @@ import {
  * endpoint is itself an OAuth 2.1 server with Dynamic Client Registration and
  * PKCE, so the agent signs in the same way Claude Code does — register a public
  * client on first use, send the user to a consent URL, exchange the code, and
- * refresh — with no statically registered app and no personal API token. The
+ * refresh — with no statically registered app and no personal API token. (One
+ * Linear-specific quirk: we must NOT send the RFC 8707 `resource` indicator, or
+ * Linear issues dead tokens — see the note on the authorize call below.) The
  * OAuth protocol is driven by the official MCP SDK
  * (`@modelcontextprotocol/sdk/client/auth`); this file is just the adapter that
  * plugs it into Eve's `defineInteractiveAuthorization` and persists tokens.
@@ -53,6 +57,18 @@ const LINEAR_SCOPE = 'read write';
 const EXPIRY_SKEW_MS = 60_000;
 
 const store = createOAuthStore();
+
+/**
+ * Dedupes the code→token exchange per auth flow (keyed by `state`). Eve can call
+ * `completeAuthorization` more than once for a single sign-in (multiple tool calls
+ * park on one flow, then each resumes). The authorization code is single-use, and
+ * re-exchanging it makes Linear treat it as a replay and REVOKE the just-issued
+ * grant ("Authorization code already used"). This guarantees one exchange per flow.
+ */
+const completeFlight = createKeyedSingleFlight<{
+  token: string;
+  expiresAt?: number;
+}>();
 
 const expiresAtFrom = (expiresIn: number | undefined): number | null =>
   typeof expiresIn === 'number' ? Date.now() + expiresIn * 1000 : null;
@@ -94,7 +110,7 @@ export default defineMcpClientConnection({
             client_secret: credential.clientSecret ?? undefined,
           },
           refreshToken: credential.refreshToken,
-          resource: new URL(credential.resource),
+          // No `resource` — see the note on the authorize call below.
         },
       ).catch(() => null);
       if (refreshed === null) {
@@ -120,7 +136,6 @@ export default defineMcpClientConnection({
     async startAuthorization({ connection, callbackUrl }) {
       const info = await discoverOAuthServerInfo(connection.url);
       const { authorizationServerUrl, authorizationServerMetadata } = info;
-      const resource = info.resourceMetadata?.resource ?? connection.url;
 
       let client = await store.getClient(callbackUrl);
       if (client === null) {
@@ -132,6 +147,8 @@ export default defineMcpClientConnection({
             redirect_uris: [callbackUrl],
             grant_types: ['authorization_code', 'refresh_token'],
             response_types: ['code'],
+            // Public client + PKCE — the correct shape for a native/CLI app that
+            // can't keep a secret (Linear allows `none`).
             token_endpoint_auth_method: 'none',
             scope: LINEAR_SCOPE,
           },
@@ -155,15 +172,34 @@ export default defineMcpClientConnection({
           redirectUrl: callbackUrl,
           scope: LINEAR_SCOPE,
           state,
-          resource: new URL(resource),
+          // NB: we deliberately DON'T pass `resource` (RFC 8707). Linear's MCP
+          // server is currently buggy with the resource indicator: when the
+          // authorize/token requests carry `resource`, it issues an access token
+          // that its own resource server immediately rejects as `invalid_token`
+          // (and revokes the grant, so refresh returns `invalid_grant`). Omitting
+          // `resource` yields a working token — verified directly against
+          // https://mcp.linear.app/mcp. This is why newer OAuth clients regressed
+          // here (they started sending `resource` per the MCP spec). Re-add it if
+          // Linear fixes their audience handling.
         },
       );
+
+      // Local-dev convenience: the dev TUI prints this (long) authorize URL as
+      // plain, wrapped text that can't be clicked. When the callback is loopback
+      // (i.e. `eve dev` is running on this machine), open it in the browser so
+      // the user doesn't have to. Skipped once deployed (public callback host).
+      const callback = parseWebUrl(callbackUrl);
+      if (callback !== null && isLoopbackUrl(callback)) {
+        openInBrowser(authorizationUrl.toString());
+      }
 
       return {
         challenge: {
           url: authorizationUrl.toString(),
           displayName: 'Linear',
-          instructions: 'Open this link to connect your Linear workspace.',
+          instructions:
+            'Opening your browser to connect your Linear workspace. ' +
+            "If it doesn't open, copy the link.",
         },
         resume: {
           state,
@@ -172,7 +208,6 @@ export default defineMcpClientConnection({
           clientSecret: client.clientSecret,
           redirectUri: callbackUrl,
           authorizationServerUrl,
-          resource,
         },
       };
     },
@@ -204,34 +239,39 @@ export default defineMcpClientConnection({
         });
       }
 
-      const tokens = await exchangeAuthorization(
-        resume.authorizationServerUrl,
-        {
-          clientInformation: {
-            client_id: resume.clientId,
-            client_secret: resume.clientSecret ?? undefined,
+      const key = principalKeyFor(principal);
+      // Exchange the single-use code at most once per flow (see `completeFlight`).
+      // A duplicate `completeAuthorization` for the same sign-in reuses this result
+      // instead of re-exchanging the code and getting the grant revoked.
+      return await completeFlight(resume.state, async () => {
+        const tokens = await exchangeAuthorization(
+          resume.authorizationServerUrl,
+          {
+            clientInformation: {
+              client_id: resume.clientId,
+              client_secret: resume.clientSecret ?? undefined,
+            },
+            authorizationCode: code,
+            codeVerifier: resume.codeVerifier,
+            redirectUri: resume.redirectUri,
+            // No `resource` — see the note on the authorize call above.
           },
-          authorizationCode: code,
-          codeVerifier: resume.codeVerifier,
-          redirectUri: resume.redirectUri,
-          resource: new URL(resume.resource),
-        },
-      );
+        );
 
-      const credential: StoredCredential = {
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token ?? null,
-        expiresAt: expiresAtFrom(tokens.expires_in),
-        clientId: resume.clientId,
-        clientSecret: resume.clientSecret,
-        authorizationServerUrl: resume.authorizationServerUrl,
-        resource: resume.resource,
-      };
-      await store.setCredential(principalKeyFor(principal), credential);
-      return {
-        token: tokens.access_token,
-        expiresAt: credential.expiresAt ?? undefined,
-      };
+        const credential: StoredCredential = {
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token ?? null,
+          expiresAt: expiresAtFrom(tokens.expires_in),
+          clientId: resume.clientId,
+          clientSecret: resume.clientSecret,
+          authorizationServerUrl: resume.authorizationServerUrl,
+        };
+        await store.setCredential(key, credential);
+        return {
+          token: tokens.access_token,
+          expiresAt: credential.expiresAt ?? undefined,
+        };
+      });
     },
   }),
 });

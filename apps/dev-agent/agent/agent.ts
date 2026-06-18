@@ -5,7 +5,8 @@ import { environment } from '#environments';
 
 /**
  * Route the agent's model calls through the local LiteLLM proxy
- * (the docker-compose service, OpenAI-compatible API on :4000) instead of the
+ * (the docker-compose service, OpenAI-compatible API published on host :14000)
+ * instead of the
  * Vercel AI Gateway. The model id is a LiteLLM `model_name` from litellm.yaml
  * (e.g. `claude-opus-4-8`), not a gateway handle.
  *

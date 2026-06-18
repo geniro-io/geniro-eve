@@ -14,7 +14,6 @@ const CREDENTIAL: StoredCredential = {
   clientId: 'cid',
   clientSecret: null,
   authorizationServerUrl: 'https://mcp.linear.app',
-  resource: 'https://mcp.linear.app/mcp',
 };
 
 describe('createOAuthStore', () => {

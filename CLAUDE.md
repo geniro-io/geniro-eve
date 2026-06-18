@@ -80,7 +80,7 @@ in `tsconfig.json`). Example: `import { getEnv } from '@packages/common'`.
   `agent/`. (Putting it in `src/` makes `eve build` fail with "Could not resolve an Eve
   agent root".)
 - **Configuration**: `agent/agent.ts` — `defineAgent({ model, … })`. This agent routes
-  its model through the **local LiteLLM proxy** (OpenAI-compatible, `:4000`) rather than
+  its model through the **local LiteLLM proxy** (OpenAI-compatible, host `:14000`) rather than
   the Vercel AI Gateway: the model is built with `createOpenAICompatible` from
   `@ai-sdk/openai-compatible` pointed at LiteLLM, and the model id is a LiteLLM
   `model_name` (e.g. `claude-opus-4-8`). Because it bypasses the Gateway, `defineAgent`
@@ -169,7 +169,7 @@ and require the ORM dependency + config before they work.
 
 **The Eve dev-agent routes its LLM calls through the LiteLLM proxy** (`agent/agent.ts`
 uses `createOpenAICompatible` pointed at `LITELLM_BASE_URL`, default
-`http://localhost:4000/v1`). So the proxy below is in the request path for the agent, not
+`http://localhost:14000/v1`). So the proxy below is in the request path for the agent, not
 just an aux service — it must be running (`pnpm deps:up`) for the agent to reach a model.
 LiteLLM is configured in [`litellm.yaml`](litellm.yaml). Registered models:
 
@@ -196,7 +196,7 @@ Postgres — yaml additions only merge in on specific startup paths. Symptom of 
 model returns `totalPrice: 0` on every call because `/model/info` doesn't list it.
 
 - Check registered models:
-  `curl -s http://localhost:4000/model/info -H "Authorization: Bearer master" | jq '.data[] | {name: .model_name, in: .model_info.input_cost_per_token, out: .model_info.output_cost_per_token}'`
+  `curl -s http://localhost:14000/model/info -H "Authorization: Bearer master" | jq '.data[] | {name: .model_name, in: .model_info.input_cost_per_token, out: .model_info.output_cost_per_token}'`
 - Look for `in: 0, out: 0` entries — they silently produce $0.000 cost reports.
 - Resync yaml → DB: `docker compose restart litellm`. If an alias still doesn't appear,
   add it via the management API (`POST /model/new`) or clear the DB model table and restart.

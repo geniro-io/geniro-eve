@@ -16,8 +16,7 @@ export interface ClientRegistration {
 
 /**
  * What gets persisted per principal: the tokens plus everything needed to
- * refresh them later (client identity, the authorization server, and the
- * target resource).
+ * refresh them later (client identity and the authorization server).
  */
 export interface StoredCredential {
   readonly accessToken: string;
@@ -27,7 +26,6 @@ export interface StoredCredential {
   readonly clientId: string;
   readonly clientSecret: string | null;
   readonly authorizationServerUrl: string;
-  readonly resource: string;
 }
 
 /**
@@ -41,5 +39,4 @@ export type AuthorizeFlowState = {
   readonly clientSecret: string | null;
   readonly redirectUri: string;
   readonly authorizationServerUrl: string;
-  readonly resource: string;
 };

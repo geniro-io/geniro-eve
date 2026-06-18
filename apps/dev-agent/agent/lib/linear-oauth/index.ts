@@ -5,6 +5,7 @@
  * wired into the connection in `agent/connections/linear.ts` via
  * `defineInteractiveAuthorization`.
  */
+export * from './single-flight.ts';
 export * from './store.ts';
 export * from './types.ts';
 

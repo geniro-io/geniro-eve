@@ -13,7 +13,7 @@ describe('environments', () => {
     it('exposes the LiteLLM + manager defaults', () => {
       const env = prod();
 
-      expect(env.litellmBaseUrl).toBe('http://localhost:4000/v1');
+      expect(env.litellmBaseUrl).toBe('http://localhost:14000/v1');
       expect(env.litellmApiKey).toBe('master');
       expect(env.managerModel).toBe('claude-opus-4-8');
       expect(env.managerModelContextWindow).toBe(1_000_000);
@@ -39,7 +39,7 @@ describe('environments', () => {
     it('inherits the prod config and adds a dev log level', () => {
       const env = dev();
 
-      expect(env.litellmBaseUrl).toBe('http://localhost:4000/v1');
+      expect(env.litellmBaseUrl).toBe('http://localhost:14000/v1');
       expect(env.managerModel).toBe('claude-opus-4-8');
       expect(env.logLevel).toBe('debug');
     });

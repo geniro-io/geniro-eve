@@ -140,13 +140,13 @@ agent via Agent Sessions (not configured here).
 **The Eve dev-agent routes its model calls through the LiteLLM proxy** (not the Vercel AI
 Gateway). `agent/agent.ts` builds the model with `createOpenAICompatible`
 (`@ai-sdk/openai-compatible`) pointed at `LITELLM_BASE_URL` (default
-`http://localhost:4000/v1`), and the model id is a LiteLLM `model_name`. So the proxy must
+`http://localhost:14000/v1`), and the model id is a LiteLLM `model_name`. So the proxy must
 be running (`pnpm deps:up`) for the agent to reach a model. Config is read from the
 `environments` module:
 
 | Env var            | Purpose                              | Default                      |
 |--------------------|--------------------------------------|------------------------------|
-| `LITELLM_BASE_URL` | LiteLLM OpenAI-compatible endpoint   | `http://localhost:4000/v1`   |
+| `LITELLM_BASE_URL` | LiteLLM OpenAI-compatible endpoint   | `http://localhost:14000/v1`   |
 | `LITELLM_API_KEY`  | LiteLLM master/virtual key           | `master`                     |
 | `MANAGER_MODEL`    | Model the manager runs on            | `claude-opus-4-8`            |
 

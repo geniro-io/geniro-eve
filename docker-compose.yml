@@ -14,7 +14,9 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     ports:
-      - "4000:4000"
+      # Host port shifted off 4000 to avoid clashes with other local stacks;
+      # container port stays 4000 (PORT above). Keep LITELLM_BASE_URL in sync.
+      - "14000:4000"
     networks:
       - geniro-eve
     volumes:
@@ -46,7 +48,9 @@ services:
     networks:
       - geniro-eve
     ports:
-      - "6380:6379"
+      # Host port shifted off 6379/6380 to avoid clashes with other local
+      # redis containers; container port stays 6379.
+      - "16379:6379"
     volumes:
       - redis:/data
 
